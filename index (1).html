@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Take Two — Screen Studio</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12151c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root{
+    --bg: #0f1219;
+    --bg-panel: #171c26;
+    --bg-panel-raised: #1d2330;
+    --text: #eef1f5;
+    --text-dim: #8b93a3;
+    --text-faint: #545d6e;
+    --accent-rec: #e8483a;
+    --accent-rec-dim: #7a2a24;
+    --accent-standby: #f2a93b;
+    --accent-teal: #4fd1c5;
+    --border: #262d3b;
+    --border-light: #333c4d;
+    --radius: 10px;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{ box-sizing: border-box; }
+  html,body{
+    margin:0; padding:0; height:100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body{
+    display:flex; flex-direction:column; align-items:center;
+    min-height:100vh;
+    padding: 28px 18px 40px;
+  }
+  .wrap{ width:100%; max-width: 980px; }
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 22px;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand-mark{
+    width:30px; height:30px; border-radius:8px;
+    background: linear-gradient(155deg, var(--accent-rec), #ad2e24);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.06) inset;
+  }
+  .brand-mark svg{ width:15px; height:15px; }
+  .brand-text{ font-size:15px; font-weight:600; letter-spacing:0.2px; }
+  .brand-text small{ display:block; font-size:11px; color:var(--text-faint); font-weight:400; letter-spacing:0.4px; text-transform:uppercase; }
+  .offline-pill{
+    font-family: var(--mono); font-size:11px; color: var(--accent-teal);
+    border:1px solid rgba(79,209,197,0.35); background: rgba(79,209,197,0.07);
+    padding:5px 10px; border-radius:100px; letter-spacing:0.3px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .offline-pill .dot{ width:6px; height:6px; border-radius:50%; background: var(--accent-teal); }
+
+  /* ---------- Panels ---------- */
+  .panel{
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px;
+  }
+  .hidden{ display:none !important; }
+
+  /* ---------- Setup screen ---------- */
+  #setup h1{ font-size:22px; margin:0 0 6px; font-weight:650; letter-spacing:-0.2px; }
+  #setup p.lede{ color:var(--text-dim); font-size:14px; margin:0 0 24px; line-height:1.5; max-width:520px; }
+
+  .toggle-row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-of-type{ border-bottom:none; }
+  .toggle-label{ display:flex; align-items:flex-start; gap:12px; }
+  .toggle-icon{
+    width:34px; height:34px; border-radius:8px; flex:none;
+    background: var(--bg-panel-raised); border:1px solid var(--border-light);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .toggle-icon svg{ width:16px; height:16px; stroke:var(--text-dim); }
+  .toggle-copy strong{ display:block; font-size:14px; font-weight:600; }
+  .toggle-copy span{ display:block; font-size:12.5px; color:var(--text-faint); margin-top:2px; }
+
+  .switch{ position:relative; width:42px; height:24px; flex:none; }
+  .switch input{ opacity:0; width:0; height:0; position:absolute; }
+  .switch .track{
+    position:absolute; inset:0; background: var(--bg-panel-raised);
+    border:1px solid var(--border-light); border-radius:100px; transition: background .15s, border-color .15s;
+    cursor:pointer;
+  }
+  .switch .thumb{
+    position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%;
+    background: var(--text-faint); transition: transform .15s, background .15s;
+  }
+  .switch input:checked + .track{ background: rgba(79,209,197,0.15); border-color: var(--accent-teal); }
+  .switch input:checked + .track .thumb{ transform: translateX(18px); background: var(--accent-teal); }
+
+  .corner-picker{ display:flex; gap:8px; margin-top:4px; flex-wrap:wrap; }
+  .corner-btn{
+    font-family: var(--mono); font-size:11px; color:var(--text-dim);
+    background: var(--bg-panel-raised); border:1px solid var(--border-light);
+    padding:6px 10px; border-radius:6px; cursor:pointer;
+  }
+  .corner-btn.active{ border-color: var(--accent-teal); color: var(--accent-teal); background: rgba(79,209,197,0.08); }
+
+  #startBtn{
+    margin-top:24px; width:100%;
+    background: var(--accent-rec); color:#fff; border:none;
+    padding:15px 18px; border-radius:9px; font-size:15px; font-weight:600;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; gap:9px;
+    transition: background .15s, transform .1s;
+  }
+  #startBtn:hover{ background:#f0564a; }
+  #startBtn:active{ transform: scale(0.99); }
+  #startBtn:disabled{ background: var(--accent-rec-dim); cursor:wait; }
+  #startBtn svg{ width:14px; height:14px; }
+
+  .setup-error{
+    margin-top:14px; font-size:13px; color: var(--accent-standby);
+    background: rgba(242,169,59,0.08); border:1px solid rgba(242,169,59,0.3);
+    padding:10px 12px; border-radius:8px; display:none; line-height:1.5;
+  }
+  .setup-error.show{ display:block; }
+
+  .browser-note{ margin-top:16px; font-size:12px; color:var(--text-faint); line-height:1.6; }
+
+  /* ---------- Studio (recording) screen ---------- */
+  #studio{ padding: 18px; }
+  .stage{
+    position:relative; width:100%; border-radius:8px; overflow:hidden;
+    background:#05070b; border:1px solid var(--border-light);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .stage canvas{ width:100%; display:block; cursor:grab; }
+  .stage canvas.dragging{ cursor:grabbing; }
+
+  .viewfinder-corner{
+    position:absolute; width:22px; height:22px; pointer-events:none; opacity:0.55;
+  }
+  .viewfinder-corner svg{ width:100%; height:100%; stroke: var(--accent-teal); }
+  .vc-tl{ top:8px; left:8px; }
+  .vc-tr{ top:8px; right:8px; transform: scaleX(-1); }
+  .vc-bl{ bottom:8px; left:8px; transform: scaleY(-1); }
+  .vc-br{ bottom:8px; right:8px; transform: scale(-1,-1); }
+
+  .studio-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:16px; padding: 6px 4px;
+  }
+  .status-cluster{ display:flex; align-items:center; gap:12px; }
+  .rec-dot{ width:11px; height:11px; border-radius:50%; background: var(--accent-rec); }
+  .rec-dot.live{ animation: pulse 1.4s ease-in-out infinite; }
+  .rec-dot.paused{ background: var(--accent-standby); animation:none; }
+  @keyframes pulse{ 0%,100%{ opacity:1; box-shadow:0 0 0 0 rgba(232,72,58,0.5);} 50%{ opacity:0.55; box-shadow:0 0 0 6px rgba(232,72,58,0);} }
+
+  .timecode{
+    font-family: var(--mono); font-size:20px; letter-spacing:1px; font-variant-numeric: tabular-nums;
+    background: var(--bg-panel-raised); border:1px solid var(--border-light);
+    padding:6px 12px; border-radius:7px;
+  }
+  .status-text{ font-size:12.5px; color:var(--text-dim); font-family:var(--mono); text-transform:uppercase; letter-spacing:0.5px; }
+
+  .controls{ display:flex; align-items:center; gap:10px; }
+  .ctrl-btn{
+    width:44px; height:44px; border-radius:50%; border:1px solid var(--border-light);
+    background: var(--bg-panel-raised); cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition: background .15s, border-color .15s;
+  }
+  .ctrl-btn svg{ width:16px; height:16px; }
+  .ctrl-btn:hover{ border-color: var(--text-dim); }
+  .ctrl-btn.stop{ background: var(--accent-rec); border-color: var(--accent-rec); }
+  .ctrl-btn.stop svg{ fill:#fff; }
+  .ctrl-btn.stop:hover{ background:#f0564a; }
+
+  .hint-strip{
+    margin-top:10px; font-size:12px; color: var(--text-faint); text-align:center;
+  }
+
+  /* ---------- Result screen ---------- */
+  #result{ padding: 26px; }
+  #result h2{ font-size:18px; margin:0 0 4px; font-weight:650; }
+  #result p.sub{ color:var(--text-dim); font-size:13px; margin:0 0 18px; }
+  #result video{ width:100%; border-radius:8px; border:1px solid var(--border-light); background:#000; display:block; }
+  .result-actions{ display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+  .btn{
+    font-size:14px; font-weight:600; padding:12px 18px; border-radius:8px; border:none;
+    cursor:pointer; display:flex; align-items:center; gap:8px; text-decoration:none;
+  }
+  .btn svg{ width:14px; height:14px; }
+  .btn-primary{ background: var(--accent-teal); color:#08221f; }
+  .btn-primary:hover{ background:#67ddd2; }
+  .btn-ghost{ background: var(--bg-panel-raised); color: var(--text); border:1px solid var(--border-light); }
+  .btn-ghost:hover{ border-color: var(--text-dim); }
+  .file-meta{ font-family:var(--mono); font-size:11.5px; color:var(--text-faint); margin-top:10px; }
+
+  footer{
+    margin-top:26px; text-align:center; font-size:11.5px; color: var(--text-faint);
+    line-height:1.7;
+  }
+  footer a{ color: var(--text-faint); }
+
+  @media (max-width:560px){
+    .studio-bar{ flex-direction:column; gap:14px; align-items:stretch; }
+    .status-cluster{ justify-content:space-between; }
+    .controls{ justify-content:center; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="6" fill="#fff"/></svg>
+      </div>
+      <div class="brand-text">Take Two<small>Screen · Camera · Voice</small></div>
+    </div>
+    <div class="offline-pill"><span class="dot"></span>Runs fully offline</div>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <section id="setup" class="panel">
+    <h1>Set up your recording</h1>
+    <p class="lede">Pick what to capture, then start. Your browser will ask you to choose a screen and grant camera/microphone access — nothing leaves this computer.</p>
+
+    <div class="toggle-row">
+      <div class="toggle-label">
+        <div class="toggle-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <div class="toggle-copy"><strong>Your screen</strong><span>Always captured — pick a window, app, or whole screen when prompted</span></div>
+      </div>
+      <span style="font-family:var(--mono); font-size:11px; color:var(--text-faint);">required</span>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-label">
+        <div class="toggle-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3.5v11L16 14"/></svg></div>
+        <div class="toggle-copy"><strong>Your face</strong><span>Webcam shown as a small overlay you can drag anywhere on the screen</span>
+          <div class="corner-picker" id="cornerPicker">
+            <button type="button" class="corner-btn" data-corner="tl">top‑left</button>
+            <button type="button" class="corner-btn" data-corner="tr">top‑right</button>
+            <button type="button" class="corner-btn" data-corner="bl">bottom‑left</button>
+            <button type="button" class="corner-btn active" data-corner="br">bottom‑right</button>
+          </div>
+        </div>
+      </div>
+      <label class="switch"><input type="checkbox" id="camToggle" checked><span class="track"><span class="thumb"></span></span></label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-label">
+        <div class="toggle-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg></div>
+        <div class="toggle-copy"><strong>Your voice</strong><span>Microphone audio, mixed into the recording</span></div>
+      </div>
+      <label class="switch"><input type="checkbox" id="micToggle" checked><span class="track"><span class="thumb"></span></span></label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-label">
+        <div class="toggle-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19 9a5 5 0 0 1 0 6"/></svg></div>
+        <div class="toggle-copy"><strong>System / tab audio</strong><span>Best‑effort — depends on what your browser and OS allow when you share</span></div>
+      </div>
+      <label class="switch"><input type="checkbox" id="sysAudioToggle" checked><span class="track"><span class="thumb"></span></span></label>
+    </div>
+
+    <button id="startBtn">
+      <svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="12" r="8"/></svg>
+      Start recording
+    </button>
+
+    <div class="setup-error" id="setupError"></div>
+    <p class="browser-note">Works best in a Chromium‑based desktop browser (Chrome, Edge, Brave). Once this page has loaded, you can disconnect from the internet — everything below runs locally in your browser.</p>
+  </section>
+
+  <!-- ============ STUDIO / RECORDING ============ -->
+  <section id="studio" class="panel hidden">
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+      <div class="viewfinder-corner vc-tl"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M2 8V2h6"/></svg></div>
+      <div class="viewfinder-corner vc-tr"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M2 8V2h6"/></svg></div>
+      <div class="viewfinder-corner vc-bl"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M2 8V2h6"/></svg></div>
+      <div class="viewfinder-corner vc-br"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M2 8V2h6"/></svg></div>
+    </div>
+
+    <div class="studio-bar">
+      <div class="status-cluster">
+        <span class="rec-dot live" id="recDot"></span>
+        <span class="timecode" id="timecode">00:00</span>
+        <span class="status-text" id="statusText">Recording</span>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" id="pauseBtn" title="Pause">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button class="ctrl-btn stop" id="stopBtn" title="Stop and save">
+          <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="hint-strip">Drag your face bubble to reposition it anywhere on the screen. Stopping the screen‑share from your browser also ends the recording.</p>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section id="result" class="panel hidden">
+    <h2>Recording ready</h2>
+    <p class="sub">Saved locally in your browser — nothing was uploaded anywhere. Download it before closing this tab.</p>
+    <video id="previewVideo" controls></video>
+    <div class="file-meta" id="fileMeta"></div>
+    <div class="result-actions">
+      <a class="btn btn-primary" id="downloadBtn" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#08221f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        Download video
+      </a>
+      <button class="btn btn-ghost" id="againBtn">Record another</button>
+    </div>
+  </section>
+
+  <footer>
+    Take Two keeps everything on this device — no accounts, no uploads, no network calls.<br>
+    Recordings save as .webm. Reopen this file anytime, even offline, to record again.
+  </footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ---------- DOM refs ----------
+  const setupPanel   = document.getElementById('setup');
+  const studioPanel  = document.getElementById('studio');
+  const resultPanel  = document.getElementById('result');
+  const setupError   = document.getElementById('setupError');
+
+  const camToggle     = document.getElementById('camToggle');
+  const micToggle     = document.getElementById('micToggle');
+  const sysAudioToggle= document.getElementById('sysAudioToggle');
+  const cornerPicker  = document.getElementById('cornerPicker');
+  const startBtn      = document.getElementById('startBtn');
+
+  const stage    = document.getElementById('stage');
+  const canvas   = document.getElementById('canvas');
+  const ctx      = canvas.getContext('2d');
+  const recDot   = document.getElementById('recDot');
+  const timecodeEl = document.getElementById('timecode');
+  const statusText  = document.getElementById('statusText');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const stopBtn  = document.getElementById('stopBtn');
+
+  const previewVideo = document.getElementById('previewVideo');
+  const downloadBtn  = document.getElementById('downloadBtn');
+  const fileMeta      = document.getElementById('fileMeta');
+  const againBtn      = document.getElementById('againBtn');
+
+  // ---------- State ----------
+  let screenStream = null;
+  let camStream = null;      // webcam video (+ mic audio if no separate mic stream needed)
+  let micStream = null;      // mic-only audio, used when camera is off but mic is on
+  let audioCtx = null;
+  let mediaRecorder = null;
+  let recordStream = null;
+  let chunks = [];
+  let animId = null;
+  let recordedBlobUrl = null;
+
+  let screenVideoEl = document.createElement('video');
+  let camVideoEl = document.createElement('video');
+  screenVideoEl.muted = true; screenVideoEl.playsInline = true;
+  camVideoEl.muted = true; camVideoEl.playsInline = true;
+
+  let camEnabled = true, micEnabled = true, sysAudioEnabled = true;
+
+  // PIP position as fraction of canvas, radius as fraction of min(canvas w,h)
+  const pip = { xFrac: 0.82, yFrac: 0.78, radiusFrac: 0.14 };
+  let dragging = false;
+
+  let startTimestamp = 0, pausedAccum = 0, pauseStartedAt = 0;
+  let timerInterval = null;
+  let isPaused = false;
+
+  // ---------- Setup interactions ----------
+  cornerPicker.addEventListener('click', (e) => {
+    const btn = e.target.closest('.corner-btn');
+    if (!btn) return;
+    [...cornerPicker.children].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const corner = btn.dataset.corner;
+    const margin = 0.16;
+    if (corner === 'tl') { pip.xFrac = margin; pip.yFrac = margin; }
+    if (corner === 'tr') { pip.xFrac = 1 - margin; pip.yFrac = margin; }
+    if (corner === 'bl') { pip.xFrac = margin; pip.yFrac = 1 - margin; }
+    if (corner === 'br') { pip.xFrac = 1 - margin; pip.yFrac = 1 - margin; }
+  });
+
+  function showError(msg){
+    setupError.textContent = msg;
+    setupError.classList.add('show');
+  }
+  function clearError(){
+    setupError.classList.remove('show');
+    setupError.textContent = '';
+  }
+
+  // ---------- Start capture ----------
+  startBtn.addEventListener('click', startCapture);
+
+  async function startCapture(){
+    clearError();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      showError('This browser does not support screen recording. Try Chrome, Edge, or Brave on desktop.');
+      return;
+    }
+
+    camEnabled = camToggle.checked;
+    micEnabled = micToggle.checked;
+    sysAudioEnabled = sysAudioToggle.checked;
+
+    startBtn.disabled = true;
+    startBtn.textContent = 'Waiting for permission…';
+
+    // 1. Screen
+    try {
+      screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 },
+        audio: sysAudioEnabled
+      });
+    } catch (err) {
+      resetStartButton();
+      showError('Screen sharing was cancelled or blocked, so recording can\u2019t start. Click Start recording and choose a screen or window.');
+      return;
+    }
+
+    // 2. Camera (+ mic bundled with it) or mic alone
+    camStream = null;
+    micStream = null;
+    if (camEnabled) {
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 480, height: 480, facingMode: 'user' },
+          audio: micEnabled
+        });
+      } catch (err) {
+        camEnabled = false; // continue without camera rather than failing the whole recording
+      }
+    }
+    if (!camEnabled && micEnabled) {
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        micEnabled = false;
+      }
+    }
+
+    screenVideoEl.srcObject = screenStream;
+    await screenVideoEl.play();
+
+    if (camStream) {
+      camVideoEl.srcObject = camStream;
+      await camVideoEl.play();
+    }
+
+    // Size canvas to the actual screen resolution being captured
+    const settings = screenStream.getVideoTracks()[0].getSettings();
+    canvas.width = settings.width || screenVideoEl.videoWidth || 1280;
+    canvas.height = settings.height || screenVideoEl.videoHeight || 720;
+
+    // If the user stops sharing via the browser's native UI, end the recording gracefully
+    screenStream.getVideoTracks()[0].addEventListener('ended', () => {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') stopRecording();
+    });
+
+    setupPanel.classList.add('hidden');
+    studioPanel.classList.remove('hidden');
+
+    drawFrame();
+    beginRecording();
+    resetStartButton();
+  }
+
+  function resetStartButton(){
+    startBtn.disabled = false;
+    startBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="12" r="8"/></svg> Start recording';
+  }
+
+  // ---------- Canvas compositing loop ----------
+  function drawFrame(){
+    if (screenVideoEl.readyState >= 2) {
+      ctx.drawImage(screenVideoEl, 0, 0, canvas.width, canvas.height);
+    }
+    if (camEnabled && camStream && camVideoEl.readyState >= 2) {
+      drawPip();
+    }
+    animId = requestAnimationFrame(drawFrame);
+  }
+
+  function drawPip(){
+    const minSide = Math.min(canvas.width, canvas.height);
+    const r = pip.radiusFrac * minSide;
+    const cx = pip.xFrac * canvas.width;
+    const cy = pip.yFrac * canvas.height;
+
+    // cover-fit crop of the webcam video into the circle
+    const vw = camVideoEl.videoWidth, vh = camVideoEl.videoHeight;
+    if (!vw || !vh) return;
+    const srcSize = Math.min(vw, vh);
+    const sx = (vw - srcSize) / 2;
+    const sy = (vh - srcSize) / 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(camVideoEl, sx, sy, srcSize, srcSize, cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(2, r * 0.045);
+    ctx.strokeStyle = 'rgba(79,209,197,0.9)';
+    ctx.stroke();
+  }
+
+  // ---------- Dragging the PIP bubble ----------
+  function canvasPoint(evt){
+    const rect = canvas.getBoundingClientRect();
+    const cx = (evt.touches ? evt.touches[0].clientX : evt.clientX) - rect.left;
+    const cy = (evt.touches ? evt.touches[0].clientY : evt.clientY) - rect.top;
+    return { x: (cx / rect.width) * canvas.width, y: (cy / rect.height) * canvas.height };
+  }
+  function withinPip(pt){
+    const minSide = Math.min(canvas.width, canvas.height);
+    const r = pip.radiusFrac * minSide;
+    const cx = pip.xFrac * canvas.width, cy = pip.yFrac * canvas.height;
+    return Math.hypot(pt.x - cx, pt.y - cy) <= r;
+  }
+  function onPointerDown(evt){
+    if (!camEnabled) return;
+    const pt = canvasPoint(evt);
+    if (withinPip(pt)) { dragging = true; canvas.classList.add('dragging'); evt.preventDefault(); }
+  }
+  function onPointerMove(evt){
+    if (!dragging) return;
+    const pt = canvasPoint(evt);
+    const minSide = Math.min(canvas.width, canvas.height);
+    const r = pip.radiusFrac * minSide;
+    pip.xFrac = Math.min(1 - r / canvas.width, Math.max(r / canvas.width, pt.x / canvas.width));
+    pip.yFrac = Math.min(1 - r / canvas.height, Math.max(r / canvas.height, pt.y / canvas.height));
+    evt.preventDefault();
+  }
+  function onPointerUp(){ dragging = false; canvas.classList.remove('dragging'); }
+
+  canvas.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+  canvas.addEventListener('touchstart', onPointerDown, { passive:false });
+  window.addEventListener('touchmove', onPointerMove, { passive:false });
+  window.addEventListener('touchend', onPointerUp);
+
+  // ---------- Audio mixing + recording ----------
+  function beginRecording(){
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContextClass();
+    const dest = audioCtx.createMediaStreamDestination();
+
+    const audioSources = [];
+    if (screenStream.getAudioTracks().length) audioSources.push(new MediaStream(screenStream.getAudioTracks()));
+    if (camStream && camStream.getAudioTracks().length) audioSources.push(new MediaStream(camStream.getAudioTracks()));
+    if (micStream && micStream.getAudioTracks().length) audioSources.push(new MediaStream(micStream.getAudioTracks()));
+
+    audioSources.forEach(s => {
+      try {
+        const src = audioCtx.createMediaStreamSource(s);
+        src.connect(dest);
+      } catch(e) { /* ignore a source that fails to connect */ }
+    });
+
+    const canvasStream = canvas.captureStream(30);
+    recordStream = new MediaStream();
+    canvasStream.getVideoTracks().forEach(t => recordStream.addTrack(t));
+    dest.stream.getAudioTracks().forEach(t => recordStream.addTrack(t));
+
+    const candidates = [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    const mimeType = candidates.find(c => window.MediaRecorder && MediaRecorder.isTypeSupported(c)) || '';
+
+    chunks = [];
+    mediaRecorder = new MediaRecorder(recordStream, mimeType ? { mimeType, videoBitsPerSecond: 5000000 } : undefined);
+    mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    mediaRecorder.onstop = finalizeRecording;
+    mediaRecorder.start(1000);
+
+    startTimestamp = Date.now();
+    pausedAccum = 0;
+    isPaused = false;
+    updateStatus('Recording', true);
+    timerInterval = setInterval(updateTimecode, 250);
+  }
+
+  function updateTimecode(){
+    const elapsed = Date.now() - startTimestamp - pausedAccum;
+    const totalSec = Math.max(0, Math.floor(elapsed / 1000));
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    timecodeEl.textContent = mm + ':' + ss;
+  }
+
+  function updateStatus(text, live){
+    statusText.textContent = text;
+    recDot.classList.toggle('live', !!live);
+    recDot.classList.toggle('paused', !live);
+  }
+
+  // ---------- Controls ----------
+  pauseBtn.addEventListener('click', () => {
+    if (!mediaRecorder) return;
+    if (!isPaused) {
+      mediaRecorder.pause();
+      isPaused = true;
+      pauseStartedAt = Date.now();
+      updateStatus('Paused', false);
+      pauseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l14 8-14 8V4z"/></svg>';
+    } else {
+      mediaRecorder.resume();
+      isPaused = false;
+      pausedAccum += Date.now() - pauseStartedAt;
+      updateStatus('Recording', true);
+      pauseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>';
+    }
+  });
+
+  stopBtn.addEventListener('click', stopRecording);
+
+  function stopRecording(){
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+    mediaRecorder.stop();
+    clearInterval(timerInterval);
+    cancelAnimationFrame(animId);
+    [screenStream, camStream, micStream].forEach(s => {
+      if (s) s.getTracks().forEach(t => t.stop());
+    });
+    if (audioCtx) audioCtx.close();
+  }
+
+  function finalizeRecording(){
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    recordedBlobUrl = URL.createObjectURL(blob);
+    previewVideo.src = recordedBlobUrl;
+    downloadBtn.href = recordedBlobUrl;
+    const stamp = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    const filename = `screen-recording-${stamp.getFullYear()}${pad(stamp.getMonth()+1)}${pad(stamp.getDate())}-${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}.webm`;
+    downloadBtn.download = filename;
+    const mb = (blob.size / (1024*1024)).toFixed(1);
+    fileMeta.textContent = `${filename} · ${mb} MB`;
+
+    studioPanel.classList.add('hidden');
+    resultPanel.classList.remove('hidden');
+  }
+
+  // ---------- Record another ----------
+  againBtn.addEventListener('click', () => {
+    if (recordedBlobUrl) URL.revokeObjectURL(recordedBlobUrl);
+    previewVideo.removeAttribute('src');
+    previewVideo.load();
+    resultPanel.classList.add('hidden');
+    setupPanel.classList.remove('hidden');
+    updateStatus('Recording', true);
+    pauseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>';
+    timecodeEl.textContent = '00:00';
+  });
+
+  // ---------- Register service worker (only works when served over http/https) ----------
+  if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* fine to run without it */ });
+  }
+})();
+</script>
+</body>
+</html>
